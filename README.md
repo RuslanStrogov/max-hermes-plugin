@@ -40,7 +40,7 @@
 - [Использование](#-использование)
 - [Архитектура](#-архитектура)
 - [Сравнение с Telegram Bot API](#-сравнение-с-telegram-bot-api)
-- [Recent Fixes](#-recent-fixes)
+- [История изменений](#-история-изменений)
 - [Лицензия](#-лицензия)
 
 ---
@@ -59,6 +59,12 @@
 | Белый список пользователей | ✅ |
 | Webhook + Long Polling | ✅ |
 | Отправка изображений (через upload API) | ✅ |
+| Отправка документов и медиа по `MEDIA:` | ✅ |
+| Нативные стикеры MAX (`metadata={"sticker": ...}`) | ✅ |
+| Кнопки-вопросы (`send_clarify`) и слэш-подтверждения | ✅ |
+| Доставка cron-уведомлений вне Gateway (`deliver=max:<chat>`) | ✅ |
+| Чанкинг длинных сообщений по лимиту MAX (4000 символов) | ✅ |
+| Реакция-отклик на сообщение пользователя | ✅ |
 
 ## 🎛️ Bot Commands Menu
 
@@ -208,6 +214,19 @@ buttons = [
 ]
 ```
 
+### Доставка вне Gateway (cron, уведомления)
+
+Плагин отдаёт `standalone_sender_fn` и переменную `cron_deliver_env_var`, поэтому cron-задачи Hermes
+могут доставлять сообщения в MAX даже когда Gateway не запущен:
+
+```bash
+# chat_id — id чата MAX, куда слать уведомление
+hermes cron create "0 9 * * *" "Утренняя сводка" --deliver max:<chat_id>
+```
+
+Адрес по умолчанию для доставки задаётся в `MAX_HOME_CHANNEL`. Длинный текст автоматически режется
+на части по 4000 символов по границам строк, медиа уходит best-effort после текста.
+
 ## 🏗️ Архитектура
 
 ```
@@ -242,20 +261,31 @@ buttons = [
 | Group chats | ✅ | ✅ |
 | Channels | ✅ | ✅ |
 
-## 📄 Recent Fixes
+## 🕓 История изменений
+
+Полный список — в [CHANGELOG.md](CHANGELOG.md). Версии сверены с git-тегами и релизами.
+
+| Версия | Дата | Главное |
+|--------|------|---------|
+| **v2.1.2** | 27.10.2026 | CI-фикс `contents: write` для релизов |
+| **v2.1.1** | 27.10.2026 | Docker-образ в `ghcr.io`, Python-пакет |
+| **v2.1.0** | 21.09.2026 | Инлайн-кнопки, меню команд, кнопки-вопросы, реакции, русские статусы |
+| **v2.0.0** | 21.09.2026 | Hermes gateway API v2, `max_shared`, документация, community-файлы |
+| **v1.0.0** | 20.06.2026 | Первый релиз нативного плагина MAX |
+
+`develop` (после v2.1.2): standalone cron-доставка, стикеры, чанкинг длинных сообщений, документы —
+войдут в следующий релиз.
+
+### Важные фиксы 2.x
 
 | # | Фикс | Файл |
 |---|------|------|
-| 1 | **`attachments` → `Optional`** — Pydantic больше не падает, если MAX присылает `null` | `max_shared/models.py` |
-| 2 | **ROLE_INSTRUCTION смягчён** — убран запрет инструментов и "1-3 предложения". Агент может отвечать как полноценный Hermes | `adapter.py` |
-| 3 | **Bot Commands Menu** — регистрация `/start`, `/help`, `/about` через `PATCH /me/commands` + прямая обработка без Hermes | `adapter.py` |
-| 4 | **Длинные ответы не теряются** — текст >4000 символов делится на несколько сообщений (по абзацам/строкам/пробелам) вместо обрезки `...` | `adapter.py` |
-| 5 | **Стикеры** — `send_sticker` + поддержка `metadata={"sticker": ...}`, входящие стикеры видны агенту (код стикера) | `adapter.py`, `max_shared/` |
-| 6 | **Ответ на кнопку в ЛС** — `callback` теперь адресуется по `user_id` (было `dialog.not.found`, HTTP 404) | `adapter.py` |
-| 7 | **Cron-доставка без живого гейтвея** — `standalone_sender_fn` + `cron_deliver_env_var` (`MAX_HOME_CHANNEL`), медиа и чанкинг в отдельном процессе | `adapter.py` |
-| 8 | **Сессия aiohttp на каждый event loop** — кроны больше не падают с `Timeout context manager should be used inside a task` | `max_shared/max_client.py` |
-| 9 | **Лимит MAX 4000 символов** — `MAX_MESSAGE_LENGTH` исправлен с 4096 на 4000 | `max_shared/constants.py` |
-| 10 | **Русификация статусов инструментов** — «💻 Running…», «🔎 Searching files for…» и др. показываются по-русски | `adapter.py` |
+| 1 | **`attachments` → `Optional`** — Pydantic не падает, если MAX присылает `null` | `max_shared/models.py` |
+| 2 | **ROLE_INSTRUCTION смягчён** — агент отвечает как полноценный Hermes, без лимита «1-3 предложения» | `adapter.py` |
+| 3 | **Ответ на кнопку в ЛС** — `callback` адресуется по `user_id` (было `dialog.not.found`, HTTP 404) | `adapter.py` |
+| 4 | **Сессия aiohttp на каждый event loop** — кроны больше не падают с `Timeout context manager should be used inside a task` | `max_shared/max_client.py` |
+| 5 | **Лимит MAX 4000 символов** — `MAX_MESSAGE_LENGTH` исправлен с 4096 на 4000 | `max_shared/constants.py` |
+| 6 | **Русификация статусов инструментов** — «💻 Running…», «🔎 Searching files for…» показываются по-русски | `adapter.py` |
 
 ## 📄 Лицензия
 
